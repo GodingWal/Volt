@@ -22,7 +22,7 @@ export default function ForgotPage() {
       <main id="main" className="volt-wrap" style={{ padding: '48px 22px', maxWidth: 520 }}>
         <p className="volt-caps">Recovery</p><h1>Forgot password</h1>
         {done ? <div className="volt-card" role="status"><p>If an account exists for {email}, a reset link was sent. Check your inbox.</p></div> : (
-          <form onSubmit={submit}><label className="volt-label" htmlFor="email">Email</label><input id="email" className="volt-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /><div style={{ height: 12 }} />{error ? <p role="alert" className="volt-error">{error}</p> : null}<button className="volt-btn volt-btn-primary">Send reset link</button></form>
+          <form method="post" onSubmit={submit}><label className="volt-label" htmlFor="email">Email</label><input id="email" className="volt-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /><div style={{ height: 12 }} />{error ? <p role="alert" className="volt-error">{error}</p> : null}<button className="volt-btn volt-btn-primary">Send reset link</button></form>
         )}
       </main>
     </>

@@ -33,7 +33,10 @@ export default function LoginForm() {
       <main id="main" className="volt-wrap" style={{ padding: '48px 22px', maxWidth: 520 }}>
         <p className="volt-caps">Welcome back</p>
         <h1>Log in</h1>
-        <form onSubmit={handleSubmit(onSubmit)} noValidate aria-describedby={serverError ? 'login-error' : undefined}>
+        {/* method="post" is defense-in-depth: if hydration ever fails, the
+            browser's native fallback submits credentials in the request
+            body instead of leaking them into the URL (see PR #10). */}
+        <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate aria-describedby={serverError ? 'login-error' : undefined}>
           <div style={{ display: 'grid', gap: 14 }}>
             <div><label className="volt-label" htmlFor="email">Email</label><input id="email" className="volt-input" type="email" autoComplete="email" {...register('email')} aria-invalid={Boolean(formState.errors.email)} /><p className="volt-error">{formState.errors.email?.message}</p></div>
             <div><label className="volt-label" htmlFor="password">Password</label><input id="password" className="volt-input" type="password" autoComplete="current-password" {...register('password')} aria-invalid={Boolean(formState.errors.password)} /><p className="volt-error">{formState.errors.password?.message}</p></div>

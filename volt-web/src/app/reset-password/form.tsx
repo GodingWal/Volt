@@ -27,7 +27,7 @@ export default function ResetForm() {
       <main id="main" className="volt-wrap" style={{ padding: '48px 22px', maxWidth: 520 }}>
         <p className="volt-caps">Recovery</p><h1>Reset password</h1>
         {!token ? <p className="volt-error">Missing reset token. Request a new link.</p> : done ? <div className="volt-card" role="status"><p>Password updated.</p><Link className="volt-btn volt-btn-primary" href="/login">Log in</Link></div> : (
-          <form onSubmit={submit}><label className="volt-label" htmlFor="pw">New password</label><input id="pw" className="volt-input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /><div style={{ height: 12 }} />{error ? <p role="alert" className="volt-error">{error}</p> : null}<button className="volt-btn volt-btn-primary">Update password</button></form>
+          <form method="post" onSubmit={submit}><label className="volt-label" htmlFor="pw">New password</label><input id="pw" className="volt-input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /><div style={{ height: 12 }} />{error ? <p role="alert" className="volt-error">{error}</p> : null}<button className="volt-btn volt-btn-primary">Update password</button></form>
         )}
       </main>
     </>
