@@ -31,7 +31,9 @@ export default function SignupPage() {
       <main id="main" className="volt-wrap" style={{ padding: '48px 22px', maxWidth: 520 }}>
         <p className="volt-caps">Join VOLT</p>
         <h1>Create account</h1>
-        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        {/* method="post": fail closed if hydration breaks — never leak
+            credentials into the URL via a native GET fallback. */}
+        <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div style={{ display: 'grid', gap: 14 }}>
             <div><label className="volt-label" htmlFor="name">Display name</label><input id="name" className="volt-input" autoComplete="name" {...register('name')} /><p className="volt-error">{formState.errors.name?.message}</p></div>
             <div><label className="volt-label" htmlFor="email">Email</label><input id="email" className="volt-input" type="email" autoComplete="email" {...register('email')} /><p className="volt-error">{formState.errors.email?.message}</p></div>
