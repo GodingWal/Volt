@@ -2,19 +2,34 @@
 
 > **Move with intent.**
 
-A React Native + Expo fitness tracking app with a dark-first, performance-grade aesthetic. Log activities, see live stats and streaks, follow friends, message them, and discover spots and programs.
+Volt is a gym member-access platform: it connects a gym's membership system to
+its existing door-access hardware, so membership status controls entry, access
+is logged, and cancellations revoke access automatically. Members use the Volt
+mobile app (and the customer website) to manage access, log activities, see
+live stats and streaks, follow friends, message them, and discover spots and
+programs.
+
+The business plan — positioning, pricing, and the path to a first design-partner
+gym — lives in [LAUNCH_PLAN.md](LAUNCH_PLAN.md). The current build state,
+including what is real, what is still mock-backed, and what blocks a release,
+lives in [STATUS.md](STATUS.md).
 
 ## Stack
 
-- Expo SDK 49 / React Native 0.72
-- React Navigation 6 (native-stack, drawer, bottom-tabs, material-top-tabs)
+- Expo SDK 57 / React 19.2 / React Native 0.86
+- React Navigation 7 (native-stack, drawer, bottom-tabs)
 - `react-native-maps` (Google Maps provider)
 - `expo-location` for live tracking
-- Mock data backed by an `AppContext` provider
+- Mobile data: `volt-api`-backed auth/profile/access/social, with `AppContext`
+  mock seed data as the fallback for fitness/social surfaces (see STATUS.md)
+- Backend: `volt-api/` — Fastify + TypeScript + Prisma (Postgres, with an
+  in-memory store for local dev)
+- Website: `volt-web/` — Next.js 14 + TypeScript, using `volt-api` as the
+  source of truth
 
 ## Quick start
 
-```bash
+```
 npm run setup          # clean, locked install for app + API
 npm run dev:local      # API + Expo LAN QR code (recommended)
 npm run dev:tunnel     # API + Expo tunnel QR code
@@ -33,7 +48,8 @@ Do not run `npm audit fix --force` in this Expo project. It can replace the
 SDK-pinned dependency set with incompatible major versions. If dependencies
 are damaged, run `npm run setup` to restore the checked-in lockfiles.
 
-iOS/Android only — web preview is not supported.
+iOS/Android only — web preview of the mobile app is not supported (the customer
+website is `volt-web/`, a separate Next.js app).
 
 ## Brand
 
@@ -77,13 +93,17 @@ For native map keys, set them in `app.json` (`ios.config.googleMapsApiKey`, `and
 ```
 src/
   components/       Reusable UI primitives (BrandStrip, Caps, Mono, etc.)
-  data/             Mock seed data (replace with API client)
+  data/             Mock seed data (fallback where an API client is not wired yet)
   i18n/             Centralized user-facing strings
   navigation/       Stack / Drawer / Tab definitions + linking
   screens/          Screen-level components
   services/         Network and device access (location, places, http)
   state/            React Context providers (auth, app data)
   theme/            Colors, spacing, typography, shadows + 4 palettes
+
+volt-api/           Fastify + TypeScript backend (auth, memberships, door
+                    access, social) — see volt-api/README.md
+volt-web/           Next.js customer website — see volt-web/README.md
 ```
 
 ## Backend (door access API)
@@ -94,7 +114,7 @@ The mobile app never talks to locks directly. See `volt-api/README.md`.
 
 Dev loop (two terminals):
 
-```bash
+```
 npm start                                    # backend on :3000 (seed: member@volt.test / Volt12345!)
 EXPO_PUBLIC_API_URL=http://<lan-ip>:3000 npm run start   # mobile, point at backend
 ```
@@ -120,14 +140,17 @@ Seeds in `src/data/` remain the fallback. Use `clearLocalData()` to reset.
 
 ## Telemetry
 
-`src/services/telemetry.js` wires `logger.setReporter`. Set `EXPO_PUBLIC_SENTRY_DSN`
-and install `@sentry/react-native` to forward production errors. `ErrorBoundary`
-already logs via `logger.error`.
+`src/services/telemetry.js` wires `logger.setReporter`. Set `EXPO_PUBLIC_SENTRY_DSN` and install `@sentry/react-native` to forward production errors.
+`ErrorBoundary` already logs via `logger.error`.
 
 ## Release
 
-`eas.json` ships dev/preview/production profiles. Fill `app.json -> extra.eas.projectId`
-and `updates.url` with your EAS project values, then `eas build` / `eas submit`.
+`eas.json` ships dev/preview/production profiles.
+
+**Blocker:** `app.json` still carries the all-zeros placeholder EAS project ID
+(`extra.eas.projectId` and `updates.url`). Run `eas init` with the real Expo
+account and commit the assigned project ID before any `eas build` / `eas submit`
+or OTA update can work. See STATUS.md for the full release-blocker list.
 
 ## Backend proxy for Places
 
