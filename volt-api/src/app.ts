@@ -7,6 +7,7 @@ import { registerProfileRoutes } from './routes/profile';
 import { registerSocialRoutes } from './routes/social';
 import { registerKisiWebhook } from './webhooks/kisi';
 import { registerPlacesRoutes } from './routes/places';
+import { registerNodeRoutes } from './routes/node';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
@@ -38,6 +39,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerSocialRoutes(app);
   await registerKisiWebhook(app);
   await registerPlacesRoutes(app);
+  await registerNodeRoutes(app);
 
   return app;
 }

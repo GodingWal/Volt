@@ -130,8 +130,8 @@ export async function authorizeDoorAccess(
     throw new AuthorizeError('DOOR_OFFLINE', 'Door is offline.');
   }
 
-  const provider = getAccessProvider(door.provider);
   try {
+    const provider = getAccessProvider(door.provider);
     if (door.status === 'UNKNOWN') {
       const live = await provider.getDoorStatus(door.providerDoorId);
       if (live === 'OFFLINE') {

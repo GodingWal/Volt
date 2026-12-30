@@ -9,6 +9,9 @@ import type {
   ProfilePatch,
   RefreshTokenRecord,
   User,
+  VoltNode,
+  VoltNodeEvent,
+  VoltUnlockCommand,
 } from './types';
 import {
   accessEvents,
@@ -24,6 +27,9 @@ import {
   seenKisiEventIds,
   users,
   usersByEmail,
+  voltNodeEvents,
+  voltNodes,
+  voltUnlockCommands,
 } from './memoryStore';
 
 export interface Store {
@@ -59,6 +65,27 @@ export interface Store {
   hasSeenKisiEvent(id: string): Promise<boolean>;
   addSeenKisiEvent(id: string): Promise<void>;
   createProviderConnection(c: AccessProviderConnection): Promise<void>;
+  listMembershipsByGym(gymId: string): Promise<Membership[]>;
+  // Volt Node device plane
+  createVoltNode(n: VoltNode): Promise<void>;
+  getVoltNode(id: string): Promise<VoltNode | undefined>;
+  getVoltNodeByDoorId(doorId: string): Promise<VoltNode | undefined>;
+  updateVoltNode(id: string, patch: Partial<VoltNode>): Promise<VoltNode | undefined>;
+  createUnlockCommand(c: VoltUnlockCommand): Promise<void>;
+  getUnlockCommand(id: string): Promise<VoltUnlockCommand | undefined>;
+  updateUnlockCommand(
+    id: string,
+    patch: Partial<VoltUnlockCommand>
+  ): Promise<VoltUnlockCommand | undefined>;
+  /**
+   * Atomically claim the oldest unexpired PENDING command for a device
+   * (marks it DELIVERED). Expired PENDING commands are marked EXPIRED and
+   * are never delivered.
+   */
+  claimNextUnlockCommand(deviceId: string, nowIso: string): Promise<VoltUnlockCommand | undefined>;
+  /** Insert a device event; returns false if (deviceId, seq) already exists. */
+  createVoltNodeEvent(e: VoltNodeEvent): Promise<boolean>;
+  listVoltNodeEvents(deviceId: string): Promise<VoltNodeEvent[]>;
 }
 
 class MemoryStore implements Store {
@@ -75,6 +102,9 @@ class MemoryStore implements Store {
     accessEvents.clear();
     refreshTokens.clear();
     seenKisiEventIds.clear();
+    voltNodes.clear();
+    voltUnlockCommands.clear();
+    voltNodeEvents.clear();
     const { providerConnections, accessRules } = await import('./memoryStore');
     providerConnections.clear();
     accessRules.clear();
@@ -231,6 +261,85 @@ class MemoryStore implements Store {
   async createProviderConnection(c: AccessProviderConnection): Promise<void> {
     const { providerConnections } = await import('./memoryStore');
     providerConnections.set(c.id, c);
+  }
+
+  async listMembershipsByGym(gymId: string): Promise<Membership[]> {
+    return [...memberships.values()].filter((m) => m.gymId === gymId);
+  }
+
+  async createVoltNode(n: VoltNode): Promise<void> {
+    voltNodes.set(n.id, n);
+  }
+
+  async getVoltNode(id: string): Promise<VoltNode | undefined> {
+    return voltNodes.get(id);
+  }
+
+  async getVoltNodeByDoorId(doorId: string): Promise<VoltNode | undefined> {
+    for (const n of voltNodes.values()) {
+      if (n.doorId === doorId) return n;
+    }
+    return undefined;
+  }
+
+  async updateVoltNode(id: string, patch: Partial<VoltNode>): Promise<VoltNode | undefined> {
+    const cur = voltNodes.get(id);
+    if (!cur) return undefined;
+    const next: VoltNode = { ...cur, ...patch, id: cur.id };
+    voltNodes.set(id, next);
+    return next;
+  }
+
+  async createUnlockCommand(c: VoltUnlockCommand): Promise<void> {
+    voltUnlockCommands.set(c.id, c);
+  }
+
+  async getUnlockCommand(id: string): Promise<VoltUnlockCommand | undefined> {
+    return voltUnlockCommands.get(id);
+  }
+
+  async updateUnlockCommand(
+    id: string,
+    patch: Partial<VoltUnlockCommand>
+  ): Promise<VoltUnlockCommand | undefined> {
+    const cur = voltUnlockCommands.get(id);
+    if (!cur) return undefined;
+    const next: VoltUnlockCommand = { ...cur, ...patch, id: cur.id };
+    voltUnlockCommands.set(id, next);
+    return next;
+  }
+
+  async claimNextUnlockCommand(
+    deviceId: string,
+    nowIso: string
+  ): Promise<VoltUnlockCommand | undefined> {
+    const now = new Date(nowIso).getTime();
+    const pending = [...voltUnlockCommands.values()]
+      .filter((c) => c.deviceId === deviceId && c.status === 'PENDING')
+      .sort((a, b) => (a.issuedAt < b.issuedAt ? -1 : 1));
+    for (const c of pending) {
+      if (new Date(c.expiresAt).getTime() <= now) {
+        voltUnlockCommands.set(c.id, { ...c, status: 'EXPIRED' });
+        continue;
+      }
+      const claimed: VoltUnlockCommand = { ...c, status: 'DELIVERED', deliveredAt: nowIso };
+      voltUnlockCommands.set(c.id, claimed);
+      return claimed;
+    }
+    return undefined;
+  }
+
+  async createVoltNodeEvent(e: VoltNodeEvent): Promise<boolean> {
+    const key = `${e.deviceId}:${e.seq}`;
+    if (voltNodeEvents.has(key)) return false;
+    voltNodeEvents.set(key, e);
+    return true;
+  }
+
+  async listVoltNodeEvents(deviceId: string): Promise<VoltNodeEvent[]> {
+    return [...voltNodeEvents.values()]
+      .filter((e) => e.deviceId === deviceId)
+      .sort((a, b) => a.seq - b.seq);
   }
 }
 

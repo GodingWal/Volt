@@ -10,6 +10,9 @@ import type {
   Profile,
   RefreshTokenRecord,
   User,
+  VoltNode,
+  VoltNodeEvent,
+  VoltUnlockCommand,
 } from './types';
 
 export const users = new Map<string, User>();
@@ -25,6 +28,10 @@ export const accessEvents = new Map<string, AccessEvent>();
 export const refreshTokens = new Map<string, RefreshTokenRecord>();
 export const usedQrNonces = new Set<string>();
 export const seenKisiEventIds = new Set<string>();
+export const voltNodes = new Map<string, VoltNode>();
+export const voltUnlockCommands = new Map<string, VoltUnlockCommand>();
+/** Keyed by `${deviceId}:${seq}` so re-uploads are idempotent. */
+export const voltNodeEvents = new Map<string, VoltNodeEvent>();
 
 export function newId(prefix?: string): string {
   const id = randomUUID();
@@ -66,6 +73,9 @@ export function resetStore(): void {
   refreshTokens.clear();
   usedQrNonces.clear();
   seenKisiEventIds.clear();
+  voltNodes.clear();
+  voltUnlockCommands.clear();
+  voltNodeEvents.clear();
   // Social maps are owned by src/social/store.ts; cleared via resetSocial().
 }
 
