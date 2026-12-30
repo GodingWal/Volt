@@ -11,6 +11,9 @@ import type {
   ProviderName,
   RefreshTokenRecord,
   User,
+  VoltNode,
+  VoltNodeEvent,
+  VoltUnlockCommand,
 } from './types';
 import type { Store } from './store';
 
@@ -214,6 +217,96 @@ function toEvent(r: {
   };
 }
 
+// Volt Node rows. The generated Prisma client must be regenerated
+// (`prisma generate`) after the schema change that added these models;
+// delegates are accessed through `any` so this file still typechecks against
+// an older generated client. Field names mirror prisma/schema.prisma.
+interface VoltNodeRow {
+  id: string;
+  doorId: string;
+  secretHash: string | null;
+  pairingCodeHash: string | null;
+  pairingCodeExpiresAt: Date | null;
+  status: VoltNode['status'];
+  lastSeenAt: Date | null;
+  firmwareVersion: string | null;
+  doorState: VoltNode['doorState'];
+  tamper: boolean;
+  credentialCacheVersion: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+function toVoltNode(r: VoltNodeRow): VoltNode {
+  return {
+    id: r.id,
+    doorId: r.doorId,
+    secretHash: r.secretHash,
+    pairingCodeHash: r.pairingCodeHash,
+    pairingCodeExpiresAt: r.pairingCodeExpiresAt ? iso(r.pairingCodeExpiresAt) : null,
+    status: r.status,
+    lastSeenAt: r.lastSeenAt ? iso(r.lastSeenAt) : null,
+    firmwareVersion: r.firmwareVersion,
+    doorState: r.doorState,
+    tamper: r.tamper,
+    credentialCacheVersion: r.credentialCacheVersion,
+    createdAt: iso(r.createdAt),
+    updatedAt: iso(r.updatedAt),
+  };
+}
+
+interface VoltUnlockCommandRow {
+  id: string;
+  deviceId: string;
+  doorId: string;
+  userId: string;
+  nonce: string;
+  issuedAt: Date;
+  expiresAt: Date;
+  status: VoltUnlockCommand['status'];
+  deliveredAt: Date | null;
+  ackedAt: Date | null;
+  ackResult: string | null;
+}
+
+function toUnlockCommand(r: VoltUnlockCommandRow): VoltUnlockCommand {
+  return {
+    id: r.id,
+    deviceId: r.deviceId,
+    doorId: r.doorId,
+    userId: r.userId,
+    nonce: r.nonce,
+    issuedAt: iso(r.issuedAt),
+    expiresAt: iso(r.expiresAt),
+    status: r.status,
+    deliveredAt: r.deliveredAt ? iso(r.deliveredAt) : null,
+    ackedAt: r.ackedAt ? iso(r.ackedAt) : null,
+    ackResult: r.ackResult,
+  };
+}
+
+interface VoltNodeEventRow {
+  id: string;
+  deviceId: string;
+  seq: number;
+  type: string;
+  payload: unknown;
+  occurredAt: Date | null;
+  createdAt: Date;
+}
+
+function toVoltNodeEvent(r: VoltNodeEventRow): VoltNodeEvent {
+  return {
+    id: r.id,
+    deviceId: r.deviceId,
+    seq: r.seq,
+    type: r.type,
+    payload: (r.payload as Record<string, unknown> | null) ?? null,
+    occurredAt: r.occurredAt ? iso(r.occurredAt) : null,
+    createdAt: iso(r.createdAt),
+  };
+}
+
 class PrismaStore implements Store {
   kind = 'prisma' as const;
   private db(): PrismaClient {
@@ -233,6 +326,9 @@ class PrismaStore implements Store {
     await db.comment.deleteMany().catch(() => undefined);
     await db.post.deleteMany().catch(() => undefined);
     await db.activity.deleteMany().catch(() => undefined);
+    await db.voltNodeEvent?.deleteMany().catch(() => undefined);
+    await db.voltUnlockCommand?.deleteMany().catch(() => undefined);
+    await db.voltNode?.deleteMany().catch(() => undefined);
     await db.accessEvent.deleteMany();
     await db.accessRule.deleteMany();
     await db.accessProviderConnection.deleteMany();
@@ -509,6 +605,171 @@ class PrismaStore implements Store {
         createdAt: new Date(c.createdAt),
       },
     });
+  }
+
+  async listMembershipsByGym(gymId: string): Promise<Membership[]> {
+    const rows = await this.db().membership.findMany({ where: { gymId } });
+    return rows.map(toMembership);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private nodeDb(): any {
+    return this.db() as any;
+  }
+
+  async createVoltNode(n: VoltNode): Promise<void> {
+    await this.nodeDb().voltNode.create({
+      data: {
+        id: n.id,
+        doorId: n.doorId,
+        secretHash: n.secretHash,
+        pairingCodeHash: n.pairingCodeHash,
+        pairingCodeExpiresAt: n.pairingCodeExpiresAt ? new Date(n.pairingCodeExpiresAt) : null,
+        status: n.status,
+        lastSeenAt: n.lastSeenAt ? new Date(n.lastSeenAt) : null,
+        firmwareVersion: n.firmwareVersion,
+        doorState: n.doorState,
+        tamper: n.tamper,
+        credentialCacheVersion: n.credentialCacheVersion,
+        createdAt: new Date(n.createdAt),
+      },
+    });
+  }
+
+  async getVoltNode(id: string): Promise<VoltNode | undefined> {
+    const r = await this.nodeDb().voltNode.findUnique({ where: { id } });
+    return r ? toVoltNode(r) : undefined;
+  }
+
+  async getVoltNodeByDoorId(doorId: string): Promise<VoltNode | undefined> {
+    const r = await this.nodeDb().voltNode.findFirst({ where: { doorId } });
+    return r ? toVoltNode(r) : undefined;
+  }
+
+  async updateVoltNode(id: string, patch: Partial<VoltNode>): Promise<VoltNode | undefined> {
+    const data: Record<string, unknown> = {};
+    if (patch.secretHash !== undefined) data.secretHash = patch.secretHash;
+    if (patch.pairingCodeHash !== undefined) data.pairingCodeHash = patch.pairingCodeHash;
+    if (patch.pairingCodeExpiresAt !== undefined) {
+      data.pairingCodeExpiresAt = patch.pairingCodeExpiresAt
+        ? new Date(patch.pairingCodeExpiresAt)
+        : null;
+    }
+    if (patch.status !== undefined) data.status = patch.status;
+    if (patch.lastSeenAt !== undefined) {
+      data.lastSeenAt = patch.lastSeenAt ? new Date(patch.lastSeenAt) : null;
+    }
+    if (patch.firmwareVersion !== undefined) data.firmwareVersion = patch.firmwareVersion;
+    if (patch.doorState !== undefined) data.doorState = patch.doorState;
+    if (patch.tamper !== undefined) data.tamper = patch.tamper;
+    if (patch.credentialCacheVersion !== undefined) {
+      data.credentialCacheVersion = patch.credentialCacheVersion;
+    }
+    try {
+      const r = await this.nodeDb().voltNode.update({ where: { id }, data });
+      return toVoltNode(r);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async createUnlockCommand(c: VoltUnlockCommand): Promise<void> {
+    await this.nodeDb().voltUnlockCommand.create({
+      data: {
+        id: c.id,
+        deviceId: c.deviceId,
+        doorId: c.doorId,
+        userId: c.userId,
+        nonce: c.nonce,
+        issuedAt: new Date(c.issuedAt),
+        expiresAt: new Date(c.expiresAt),
+        status: c.status,
+        deliveredAt: c.deliveredAt ? new Date(c.deliveredAt) : null,
+        ackedAt: c.ackedAt ? new Date(c.ackedAt) : null,
+        ackResult: c.ackResult,
+      },
+    });
+  }
+
+  async getUnlockCommand(id: string): Promise<VoltUnlockCommand | undefined> {
+    const r = await this.nodeDb().voltUnlockCommand.findUnique({ where: { id } });
+    return r ? toUnlockCommand(r) : undefined;
+  }
+
+  async updateUnlockCommand(
+    id: string,
+    patch: Partial<VoltUnlockCommand>
+  ): Promise<VoltUnlockCommand | undefined> {
+    const data: Record<string, unknown> = {};
+    if (patch.status !== undefined) data.status = patch.status;
+    if (patch.deliveredAt !== undefined) {
+      data.deliveredAt = patch.deliveredAt ? new Date(patch.deliveredAt) : null;
+    }
+    if (patch.ackedAt !== undefined) {
+      data.ackedAt = patch.ackedAt ? new Date(patch.ackedAt) : null;
+    }
+    if (patch.ackResult !== undefined) data.ackResult = patch.ackResult;
+    try {
+      const r = await this.nodeDb().voltUnlockCommand.update({ where: { id }, data });
+      return toUnlockCommand(r);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async claimNextUnlockCommand(
+    deviceId: string,
+    nowIso: string
+  ): Promise<VoltUnlockCommand | undefined> {
+    const db = this.nodeDb();
+    const now = new Date(nowIso);
+    // Expire stale pending commands first; they must never be delivered.
+    await db.voltUnlockCommand.updateMany({
+      where: { deviceId, status: 'PENDING', expiresAt: { lte: now } },
+      data: { status: 'EXPIRED' },
+    });
+    const next = await db.voltUnlockCommand.findFirst({
+      where: { deviceId, status: 'PENDING', expiresAt: { gt: now } },
+      orderBy: { issuedAt: 'asc' },
+    });
+    if (!next) return undefined;
+    // Conditional update so two concurrent polls cannot claim the same command.
+    const claimed = await db.voltUnlockCommand.updateMany({
+      where: { id: next.id, status: 'PENDING' },
+      data: { status: 'DELIVERED', deliveredAt: now },
+    });
+    if (claimed.count !== 1) return undefined;
+    const r = await db.voltUnlockCommand.findUnique({ where: { id: next.id } });
+    return r ? toUnlockCommand(r) : undefined;
+  }
+
+  async createVoltNodeEvent(e: VoltNodeEvent): Promise<boolean> {
+    try {
+      await this.nodeDb().voltNodeEvent.create({
+        data: {
+          id: e.id,
+          deviceId: e.deviceId,
+          seq: e.seq,
+          type: e.type,
+          payload: e.payload ?? undefined,
+          occurredAt: e.occurredAt ? new Date(e.occurredAt) : null,
+          createdAt: new Date(e.createdAt),
+        },
+      });
+      return true;
+    } catch (err) {
+      // Unique (deviceId, seq) violation => duplicate upload, idempotent.
+      if ((err as { code?: string }).code === 'P2002') return false;
+      throw err;
+    }
+  }
+
+  async listVoltNodeEvents(deviceId: string): Promise<VoltNodeEvent[]> {
+    const rows = await this.nodeDb().voltNodeEvent.findMany({
+      where: { deviceId },
+      orderBy: { seq: 'asc' },
+    });
+    return rows.map(toVoltNodeEvent);
   }
 }
 

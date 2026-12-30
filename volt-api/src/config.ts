@@ -32,6 +32,13 @@ export const config = {
   kisiApiBaseUrl: process.env.KISI_API_BASE_URL ?? '',
   kisiApiKey: process.env.KISI_API_KEY ?? '',
   googlePlacesApiKey: process.env.GOOGLE_PLACES_API_KEY ?? '',
+  // Volt Node device plane. There is deliberately no shared fleet secret and
+  // no dev-default device secret: each node enrolls with a one-time pairing
+  // code and gets its own secret (only its hash is stored).
+  voltNodeHeartbeatFreshMs: Number(process.env.VOLT_NODE_HEARTBEAT_FRESH_MS ?? 45_000),
+  voltNodeCommandTtlMs: Number(process.env.VOLT_NODE_COMMAND_TTL_MS ?? 15_000),
+  voltNodeAckWaitMs: Number(process.env.VOLT_NODE_ACK_WAIT_MS ?? 8_000),
+  voltNodeAckPollMs: Number(process.env.VOLT_NODE_ACK_POLL_MS ?? 100),
 };
 
 validateProductionSecrets(config);

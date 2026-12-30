@@ -3,7 +3,7 @@ export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'INACTIVE' | 'EXPIRED' |
 export type GymStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 export type LocationStatus = 'ACTIVE' | 'INACTIVE';
 export type DoorStatus = 'ONLINE' | 'OFFLINE' | 'UNKNOWN' | 'DISABLED' | 'MAINTENANCE';
-export type ProviderName = 'MOCK' | 'KISI';
+export type ProviderName = 'MOCK' | 'KISI' | 'VOLT_NODE';
 export type AccessEventResult = 'GRANTED' | 'DENIED' | 'ERROR';
 
 export interface User {
@@ -144,4 +144,59 @@ export interface RefreshTokenRecord {
   expiresAt: number;
   revoked: boolean;
   createdAt: number;
+}
+
+// --- Volt Node (Path A: Volt reader + inside controller driving a listed
+// electric strike; Volt does not manufacture the lock mechanism) ---
+
+export type VoltNodeStatus = 'PENDING_ENROLLMENT' | 'ACTIVE' | 'DISABLED';
+export type VoltNodeDoorState = 'OPEN' | 'CLOSED' | 'UNKNOWN';
+export type UnlockCommandStatus = 'PENDING' | 'DELIVERED' | 'ACKED' | 'EXPIRED' | 'FAILED';
+
+/**
+ * One physical Volt Node controller. `id` doubles as the door's
+ * `providerDoorId` when the door's provider is VOLT_NODE.
+ * Only hashes of the pairing code and device secret are ever stored.
+ */
+export interface VoltNode {
+  id: string;
+  doorId: string;
+  secretHash: string | null;
+  pairingCodeHash: string | null;
+  pairingCodeExpiresAt: string | null;
+  status: VoltNodeStatus;
+  lastSeenAt: string | null;
+  firmwareVersion: string | null;
+  doorState: VoltNodeDoorState;
+  tamper: boolean;
+  /** Latest credential-cache version the server has issued for this node. */
+  credentialCacheVersion: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VoltUnlockCommand {
+  id: string;
+  deviceId: string;
+  doorId: string;
+  userId: string;
+  /** Single-use replay guard; the device must echo it in the ack. */
+  nonce: string;
+  issuedAt: string;
+  expiresAt: string;
+  status: UnlockCommandStatus;
+  deliveredAt: string | null;
+  ackedAt: string | null;
+  ackResult: string | null;
+}
+
+/** Device-reported event. Idempotent on (deviceId, seq). */
+export interface VoltNodeEvent {
+  id: string;
+  deviceId: string;
+  seq: number;
+  type: string;
+  payload: Record<string, unknown> | null;
+  occurredAt: string | null;
+  createdAt: string;
 }

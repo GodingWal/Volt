@@ -43,6 +43,27 @@ enum DoorStatus {
 enum ProviderName {
   MOCK
   KISI
+  VOLT_NODE
+}
+
+enum VoltNodeStatus {
+  PENDING_ENROLLMENT
+  ACTIVE
+  DISABLED
+}
+
+enum VoltNodeDoorState {
+  OPEN
+  CLOSED
+  UNKNOWN
+}
+
+enum UnlockCommandStatus {
+  PENDING
+  DELIVERED
+  ACKED
+  EXPIRED
+  FAILED
 }
 
 enum AccessEventResult {
@@ -159,6 +180,7 @@ model Door {
   updatedAt          DateTime     @updatedAt
   rules              AccessRule[]
   events             AccessEvent[]
+  voltNodes          VoltNode[]
 }
 
 model AccessProviderConnection {
@@ -330,4 +352,61 @@ model ChatMessage {
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+// Volt Node (Path A): Volt reader + inside controller driving a listed
+// fail-secure electric strike. VoltNode.id doubles as Door.providerDoorId
+// when Door.provider = VOLT_NODE. Only secret/pairing-code hashes are stored.
+model VoltNode {
+  id                     String            @id @default(uuid())
+  doorId                 String
+  door                   Door              @relation(fields: [doorId], references: [id], onDelete: Cascade)
+  secretHash             String?
+  pairingCodeHash        String?
+  pairingCodeExpiresAt   DateTime?
+  status                 VoltNodeStatus    @default(PENDING_ENROLLMENT)
+  lastSeenAt             DateTime?
+  firmwareVersion        String?
+  doorState              VoltNodeDoorState @default(UNKNOWN)
+  tamper                 Boolean           @default(false)
+  credentialCacheVersion Int               @default(1)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  commands               VoltUnlockCommand[]
+  nodeEvents             VoltNodeEvent[]
+
+  @@index([doorId])
+}
+
+model VoltUnlockCommand {
+  id          String              @id @default(uuid())
+  deviceId    String
+  device      VoltNode            @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  doorId      String
+  userId      String
+  nonce       String
+  issuedAt    DateTime
+  expiresAt   DateTime
+  status      UnlockCommandStatus @default(PENDING)
+  deliveredAt DateTime?
+  ackedAt     DateTime?
+  ackResult   String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([deviceId, status, issuedAt])
+}
+
+model VoltNodeEvent {
+  id         String    @id @default(uuid())
+  deviceId   String
+  device     VoltNode  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  seq        Int
+  type       String
+  payload    Json?
+  occurredAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([deviceId, seq])
+  @@index([deviceId, createdAt])
 }

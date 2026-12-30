@@ -29,6 +29,7 @@ Seed (dev only, on boot): user `member@volt.test` / `Volt12345!`, gym `Snap Fitn
 | `KISI_API_BASE_URL` | Kisi API base URL (server-side only) | `` (unset = unconfigured) |
 | `KISI_API_KEY` | Kisi API key (server-side only, never returned) | `` |
 | `GOOGLE_PLACES_API_KEY` | Google Places key for `GET /places/nearby` (server-side only, never echoed) | `` (unset → `503 PLACES_UNCONFIGURED`) |
+| `VOLT_NODE_HEARTBEAT_FRESH_MS` / `VOLT_NODE_COMMAND_TTL_MS` / `VOLT_NODE_ACK_WAIT_MS` | Volt Node device-plane timings (see `docs/volt-node/protocol.md`) | `45000` / `15000` / `8000` |
 | `DATABASE_URL` | Postgres URL for real Prisma deployments | — (unset = in-memory store) |
 
 Production secrets: if `NODE_ENV=production` and any of `AUTH_JWT_SECRET` / `QR_SECRET` / `KISI_WEBHOOK_SECRET` still equals its dev default, the process throws on boot instead of serving. Set real values in production.
@@ -120,6 +121,6 @@ Social + fitness (all Bearer, all authorized per-resource; `src/routes/social.ts
 
 Social persistence: with `DATABASE_URL` set the social store uses the Prisma models from `0003_social`; without it, an in-memory store (cleared by `resetSocial()`, wired into `store.reset()` so tests stay isolated). Messaging transport is polling (`GET messages`); WebSocket/SSE can replace the transport later behind the same routes.
 
-Providers (`src/access/providers/`): `MockProvider` scripted by `provider_door_id` (`mock-front-door` ok, `mock-offline-door` OFFLINE, `mock-reject-door` denied, `mock-timeout-door` timeout, `mock-ratelimit-door` rate-limit); `KisiProvider` uses `fetch` against `KISI_API_BASE_URL` with `KISI_API_KEY`, normalizes responses, throws `PROVIDER_UNCONFIGURED` when env is missing; `ProviderFactory.getAccessProvider(name)`.
+Providers (`src/access/providers/`): `MockProvider` scripted by `provider_door_id` (`mock-front-door` ok, `mock-offline-door` OFFLINE, `mock-reject-door` denied, `mock-timeout-door` timeout, `mock-ratelimit-door` rate-limit); `KisiProvider` uses `fetch` against `KISI_API_BASE_URL` with `KISI_API_KEY`, normalizes responses, throws `PROVIDER_UNCONFIGURED` when env is missing; `VoltNodeProvider` (Path A: Volt reader + inside controller driving a listed fail-secure electric strike; device plane at `/v1/node/*`, see `docs/volt-node/`); `ProviderFactory.getAccessProvider(name)` — unknown provider names throw (fail closed), never fall back to mock.
 
 Audit: every `AccessEvent` stores `userId,doorId,gymId,action,result,reason,provider,providerEventId,deviceId?,ip,lat/lon?,createdAt`. Secrets and tokens are never logged or returned.

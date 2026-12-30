@@ -1,0 +1,3 @@
+# Local bench config: Wi-Fi credentials + one-time pairing code. Never commit.
+src/config.h
+.pio/
